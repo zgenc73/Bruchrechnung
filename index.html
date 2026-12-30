@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bruchrechen-Trainer</title>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;margin:0;background:#f2f5fa;color:#1d2a3a}
+  header{background:#2a5db0;color:#fff;padding:14px 20px}
+  header h1{margin:0;font-size:1.4rem}
+  .layout{display:flex;max-width:900px;margin:auto;gap:14px;padding:14px}
+  aside{width:200px;flex-shrink:0}
+  aside button{display:block;width:100%;text-align:left;padding:11px 12px;margin-bottom:6px;border:0;border-radius:8px;background:#d6e0f2;font-size:1rem;cursor:pointer}
+  aside button.active{background:#2a5db0;color:#fff}
+  main{flex:1;min-width:0}
+  .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+  h3{margin:0 0 8px;color:#2a5db0}
+  .task{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:1.6rem;margin:12px 0}
+  .fr{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}
+  .fr span:first-child{border-bottom:2px solid #1d2a3a;padding:0 6px}
+  .fr span:last-child{padding:0 6px}
+  .ans{display:inline-flex;flex-direction:column;gap:4px}
+  .ans input{width:80px;font-size:1.2rem;text-align:center;padding:6px;border:2px solid #9ab;border-radius:8px}
+  .btn{padding:10px 16px;border:0;border-radius:8px;background:#2a5db0;color:#fff;font-size:1rem;cursor:pointer;margin:4px 6px 4px 0}
+  .btn.grey{background:#6b7c93}.btn.green{background:#18813a}
+  .ok{color:#18813a;font-weight:bold}.bad{color:#c0392b;font-weight:bold}.warn{color:#b9770e;font-weight:bold}
+  .step{background:#f2f5fa;padding:8px 10px;border-radius:6px;margin:5px 0;font-size:1.05rem}
+  .big{font-size:1.1rem}
+  @media(max-width:700px){.layout{flex-direction:column}aside{width:100%}aside button{display:inline-block;width:auto}}
+</style>
+</head>
+<body>
+<header><h1>Bruchrechen-Trainer</h1></header>
+<div class="layout">
+<aside id="menu"></aside>
+<main>
+  <div class="card">
+    <h3 id="mode"></h3>
+    <div>Punkte: <b id="score">0</b> / <b id="total">0</b></div>
+  </div>
+  <div class="card">
+    <div class="big" id="txt"></div>
+    <div class="task" id="task"></div>
+    <div>
+      <button class="btn" id="check">Prüfen</button>
+      <button class="btn green" id="sol">Lösungsweg</button>
+      <button class="btn grey" id="next">Nächste Aufgabe</button>
+    </div>
+    <p id="fb"></p>
+    <div id="steps"></div>
+  </div>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const lcm=(a,b)=>a/gcd(a,b)*b;
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const F=(n,d)=>`<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+const I=(n,d)=>`\u2009${F(n,d)}\u2009`;
+
+const TYPES={
+ red:{name:'Kürzen',txt:'Kürze den Bruch so weit wie möglich.'},
+ exp:{name:'Erweitern',txt:'Erweitere den Bruch.'},
+ add:{name:'Addieren',txt:'Berechne und kürze das Ergebnis.'},
+ sub:{name:'Subtrahieren',txt:'Berechne und kürze das Ergebnis.'},
+ mul:{name:'Multiplizieren',txt:'Berechne und kürze das Ergebnis.'},
+ div:{name:'Dividieren',txt:'Berechne und kürze das Ergebnis.'}
+};
+const ORDER=Object.keys(TYPES);
+const stats={};ORDER.forEach(k=>stats[k]={s:0,t:0});
+let view='red',cur=null,answered=false;
+
+function buildMenu(){
+  $('menu').innerHTML=ORDER.map(k=>`<button data-k="${k}" class="${k===view?'active':''}">${TYPES[k].name}</button>`).join('');
+  $('menu').querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.k;buildMenu();newTask()});
+}
+function upd(){$('mode').textContent=TYPES[view].name;$('score').textContent=stats[view].s;$('total').textContent=stats[view].t}
+
+function newTask(){
+  answered=false;$('fb').innerHTML='';$('steps').innerHTML='';
+  let html,sol,steps,ask='';
+  if(view==='red'){
+    const g=rnd(2,6);let p,q;
+    do{p=rnd(1,9);q=rnd(2,10)}while(gcd(p,q)!==1||p===q);
+    const n=p*g,d=q*g;
+    sol=[p,q];
+    html=`${F(n,d)} = `;
+    steps=[`Suche den größten gemeinsamen Teiler (ggT) von ${n} und ${d}: ggT = ${g}`,
+           `Teile Zähler und Nenner durch ${g}:`,
+           `${I(n,d)} = ${I(n+':'+g,d+':'+g)} = ${I(p,q)}`];
+  }else if(view==='exp'){
+    const p=rnd(1,7),q=rnd(p+1,9),k=rnd(2,9);
+    sol=[p*k,q*k];
+    html=`${F(p,q)} = ${F('?',q*k)}`;
+    ask='Erweitert wird mit der Zahl, die den neuen Nenner ergibt. Trage den neuen Zähler ein.';
+    cur={ex:true,k,q,p};
+    steps=[`Neuer Nenner ÷ alter Nenner: ${q*k} : ${q} = ${k}`,
+           `Erweiterungsfaktor ist ${k}. Multipliziere auch den Zähler:`,
+           `${I(p+'·'+k,q+'·'+k)} = ${I(p*k,q*k)}`,`Neuer Zähler: ${p*k}`];
+  }else{
+    let a,b,c,d;
+    const mk=()=>{a=rnd(1,8);b=rnd(2,9);c=rnd(1,8);d=rnd(2,9)};
+    do{mk();if(view==='sub'&&a*d<=c*b){[a,c]=[c,a];[b,d]=[d,b]}}
+    while(a>=b*3||c>=d*3||(view==='sub'&&a*d===c*b)||(view==='div'&&0));
+    const red=(n,m)=>{const g=gcd(n,m);return [n/g,m/g,g]};
+    if(view==='add'||view==='sub'){
+      const op=view==='add'?'+':'−',L=lcm(b,d),e1=L/b,e2=L/d;
+      const n=view==='add'?a*e1+c*e2:a*e1-c*e2;
+      const [rn,rd,g]=red(n,L);sol=[rn,rd];
+      html=`${F(a,b)} ${op} ${F(c,d)} = `;
+      steps=[`Hauptnenner: kgV(${b}, ${d}) = ${L}`,
+        `Erweitern: ${I(a,b)} = ${I(a*e1,L)} (mit ${e1}) und ${I(c,d)} = ${I(c*e2,L)} (mit ${e2})`,
+        `Zähler ${view==='add'?'addieren':'subtrahieren'}: ${I(a*e1,L)} ${op} ${I(c*e2,L)} = ${I(n,L)}`,
+        g>1?`Kürzen mit ${g}: ${I(n,L)} = ${I(rn,rd)}`:`Der Bruch lässt sich nicht weiter kürzen.`,
+        `Ergebnis: ${I(rn,rd)}`];
+    }else if(view==='mul'){
+      const n=a*c,m=b*d,[rn,rd,g]=red(n,m);sol=[rn,rd];
+      html=`${F(a,b)} · ${F(c,d)} = `;
+      steps=[`Zähler mal Zähler, Nenner mal Nenner:`,
+        `${I(a,b)} · ${I(c,d)} = ${I(a+'·'+c,b+'·'+d)} = ${I(n,m)}`,
+        g>1?`Kürzen mit ${g}: ${I(rn,rd)}`:`Der Bruch lässt sich nicht weiter kürzen.`,
+        `Ergebnis: ${I(rn,rd)}`];
+    }else{
+      const n=a*d,m=b*c,[rn,rd,g]=red(n,m);sol=[rn,rd];
+      html=`${F(a,b)} : ${F(c,d)} = `;
+      steps=[`Durch einen Bruch teilen heißt: mit dem Kehrbruch multiplizieren.`,
+        `Kehrbruch von ${I(c,d)} ist ${I(d,c)}`,
+        `${I(a,b)} · ${I(d,c)} = ${I(a+'·'+d,b+'·'+c)} = ${I(n,m)}`,
+        g>1?`Kürzen mit ${g}: ${I(rn,rd)}`:`Der Bruch lässt sich nicht weiter kürzen.`,
+        `Ergebnis: ${I(rn,rd)}`];
+    }
+  }
+  const ex=view==='exp';
+  cur={sol,steps,ex};
+  $('txt').textContent=TYPES[view].txt+(ask?' '+ask:'');
+  $('task').innerHTML=html+(ex?`<span class="ans"><input id="n" type="text" inputmode="numeric" placeholder="Zähler"></span>`
+    :`<span class="ans"><input id="n" type="text" inputmode="numeric" placeholder="Zähler"><input id="d" type="text" inputmode="numeric" placeholder="Nenner"></span>`);
+  upd();
+}
+
+$('next').onclick=newTask;
+$('sol').onclick=()=>{$('steps').innerHTML='<h3>Lösungsweg</h3>'+cur.steps.map(s=>`<div class="step">${s}</div>`).join('')};
+$('check').onclick=()=>{
+  if(answered)return;
+  const n=parseInt($('n').value,10),dEl=$('d'),d=dEl?parseInt(dEl.value,10):null;
+  if(isNaN(n)||(dEl&&(isNaN(d)||d===0))){$('fb').innerHTML='<span class="bad">Bitte alle Felder ausfüllen (Nenner ≠ 0).</span>';return}
+  let ok,msg='';
+  if(cur.ex){ok=n===cur.sol[0]}
+  else{
+    const same=n*cur.sol[1]===d*cur.sol[0];
+    const reduced=gcd(n,d)===1;
+    ok=same&&reduced;
+    if(same&&!reduced)msg='<span class="warn">Der Wert stimmt, aber der Bruch ist noch nicht vollständig gekürzt.</span>';
+  }
+  if(msg){$('fb').innerHTML=msg;return} // noch kein Punkt, nochmal versuchen
+  answered=true;stats[view].t++;if(ok)stats[view].s++;upd();
+  $('fb').innerHTML=ok?'<span class="ok">Richtig! 🎉</span>':'<span class="bad">Leider falsch.</span> Klicke auf „Lösungsweg“.';
+};
+document.addEventListener('keydown',e=>{if(e.key==='Enter')$('check').click()});
+buildMenu();newTask();
+</script>
+</body>
+</html>
